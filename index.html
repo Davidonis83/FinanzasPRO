@@ -63,10 +63,10 @@
         </button>
 
         <div class="flex items-center gap-1.5 ml-1">
-          <button id="btnGithubSync" onclick="openGithubModal()" title="Sincronizar automáticamente con tu GitHub Gist privado (PC y móvil)" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
-            <i id="iconGithubSync" class="fa-brands fa-github text-slate-200"></i>
-            <span id="labelGithubSync" class="hidden md:inline">Sync GitHub</span>
-          </button>
+          <button id="btnGithubSync" onclick="openGithubModal()" title="Sincronizar automáticamente con tu GitHub Gist privado (PC y móvil)" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 min-w-[38px] min-h-[34px]">
+  <i id="iconGithubSync" class="fa-brands fa-github text-slate-200 shrink-0"></i>
+  <span id="labelGithubSync" class="hidden md:inline">Sync GitHub</span>
+</button>
           <button id="btnLinkFile" onclick="linkJSONFile()" title="Vincular un archivo .json en tu PC para que se guarde automáticamente en cada cambio" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
             <i id="iconLinkFile" class="fa-solid fa-link text-amber-400"></i>
             <span id="labelLinkFile" class="hidden md:inline">Vincular JSON</span>
@@ -1218,7 +1218,7 @@
       if (!btn || !icon || !label) return;
       if (state === 'ok') {
         btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
-        icon.className = 'fa-solid fa-cloud-check text-emerald-400';
+        icon.className = 'fa-solid fa-circle-check text-emerald-400'; // O 'fa-solid fa-cloud' o 'fa-solid fa-check'
         label.textContent = text || 'Nube OK';
       } else if (state === 'syncing') {
         icon.className = 'fa-solid fa-rotate fa-spin text-sky-400';
