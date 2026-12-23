@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinanzasPro - Control de Gastos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .tab-btn.active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+    .card { background: white; border-radius: 1rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .modal-backdrop { background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); }
+    .scroll-table::-webkit-scrollbar { height: 6px; width: 6px; }
+    .scroll-table::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    #monthSelector option { background-color: #1e293b; color: #f8fafc; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner">
+          <i class="fa-solid fa-wallet text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight tracking-tight">FinanzasPro</h1>
+          <p class="text-xs text-slate-400">Hoja de Gastos • Dashboard V3 Pro</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center bg-slate-800 rounded-lg px-2 py-1 border border-slate-700">
+          <i class="fa-regular fa-calendar text-slate-400 text-sm mr-2 ml-1"></i>
+          <select id="monthSelector" class="bg-slate-800 text-sm font-medium text-white focus:outline-none pr-2 cursor-pointer"></select>
+        </div>
+
+        <button onclick="openCloneModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-sm">
+          <i class="fa-solid fa-clone"></i>
+          <span>+ Nuevo Mes (Clonar)</span>
+        </button>
+
+        <div class="flex items-center gap-1.5 ml-1">
+          <button id="btnGithubSync" onclick="openGithubModal()" title="Sincronizar automáticamente con tu GitHub Gist privado (PC y móvil)" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+            <i id="iconGithubSync" class="fa-brands fa-github text-slate-200"></i>
+            <span id="labelGithubSync" class="hidden md:inline">Sync GitHub</span>
+          </button>
+          <button id="btnLinkFile" onclick="linkJSONFile()" title="Vincular un archivo .json en tu PC para que se guarde automáticamente en cada cambio" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+            <i id="iconLinkFile" class="fa-solid fa-link text-amber-400"></i>
+            <span id="labelLinkFile" class="hidden md:inline">Vincular JSON</span>
+          </button>
+          <button onclick="exportJSON()" title="Descargar copia de seguridad JSON" class="bg-slate-800 hover:bg-indigo-500 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+            <i class="fa-solid fa-download text-emerald-400"></i> <span class="hidden sm:inline">JSON</span>
+          </button>
+          <label title="Importar copia de seguridad JSON" class="bg-slate-800 hover:bg-indigo-500 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-upload text-amber-400"></i> <span class="hidden sm:inline">Importar</span>
+            <input type="file" id="importFile" accept=".json" class="hidden" onchange="importJSON(event)">
+          </label>
+          <button onclick="exportCSV()" title="Exportar mes actual a CSV (Excel)" class="bg-slate-800 hover:bg-indigo-500 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+            <i class="fa-solid fa-file-csv text-sky-400"></i> <span class="hidden sm:inline">CSV</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white border-b border-slate-200 text-slate-600">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto gap-6 text-sm">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-chart-pie"></i> Resumen y Gráficos
+        </button>
+        <button onclick="switchTab('generales')" id="tab-generales" class="tab-btn py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-receipt"></i> Gastos Generales
+        </button>
+        <button onclick="switchTab('supermercados')" id="tab-supermercados" class="tab-btn py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-cart-shopping"></i> Supermercados
+        </button>
+        <button onclick="switchTab('extras')" id="tab-extras" class="tab-btn py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-bag-shopping"></i> Extras y Varios
+        </button>
+        <button onclick="switchTab('ingresos')" id="tab-ingresos" class="tab-btn py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-arrow-trend-up"></i> Ingresos
+        </button>
+        <button onclick="switchTab('plazos')" id="tab-plazos" class="tab-btn py-3 px-1 whitespace-nowrap flex items-center gap-2 transition">
+          <i class="fa-solid fa-layer-group"></i> Control de Plazos
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="card p-5 flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Ingresos</p>
+          <p id="kpi-ingresos" class="text-2xl font-bold text-emerald-600 mt-1">0,00 €</p>
+          <p class="text-xs text-slate-400 mt-1">Sin incluir nómina ref.</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i class="fa-solid fa-circle-arrow-up text-lg"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Gastos</p>
+          <p id="kpi-gastos" class="text-2xl font-bold text-rose-600 mt-1">0,00 €</p>
+          <p id="kpi-gastos-desglose" class="text-xs text-slate-400 mt-1">Gen + Súper + Extras</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+          <i class="fa-solid fa-circle-arrow-down text-lg"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 flex items-start justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Balance Neto del Mes</p>
+          <p id="kpi-balance" class="text-2xl font-bold text-blue-600 mt-1">0,00 €</p>
+          <p class="text-xs text-slate-400 mt-1">Ingresos − Total Gastos</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+          <i class="fa-solid fa-scale-balanced text-lg"></i>
+        </div>
+      </div>
+
+      <div class="card p-5 flex items-start justify-between">
+        <div class="w-full">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Con Nómina Ref.</p>
+            <button onclick="editNomina()" class="text-xs text-blue-600 hover:underline"><i class="fa-solid fa-pen"></i></button>
+          </div>
+          <p id="kpi-diferencia" class="text-2xl font-bold text-indigo-600 mt-1">0,00 €</p>
+          <p id="kpi-nomina-label" class="text-xs text-slate-400 mt-1">Nómina ref: 0,00 €</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DASHBOARD -->
+    <section id="view-dashboard" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <h2 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-chart-column text-blue-600"></i> Distribución de Ingresos vs Gastos
+          </h2>
+          <div class="h-72 relative">
+            <canvas id="barChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <h2 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <i class="fa-solid fa-chart-pie text-indigo-600"></i> Desglose de Gastos
+          </h2>
+          <div class="h-72 relative flex items-center justify-center">
+            <canvas id="doughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-slate-800">Resumen por Bloques</h3>
+            <span class="text-xs font-semibold text-slate-500">Total Gastos: <span id="sum-total-gastos" class="text-rose-600 font-bold">0,00 €</span></span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button onclick="switchTab('generales')" class="group text-left border border-slate-200 hover:border-indigo-300 hover:shadow-md rounded-2xl p-4 bg-white transition flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-file-invoice-dollar text-xl"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-slate-500 font-medium">Gastos Generales / Fijos</p>
+                <p id="sum-generales" class="text-xl font-bold text-slate-900 mt-0.5 whitespace-nowrap">0,00 €</p>
+              </div>
+              <i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-indigo-500 text-xs transition shrink-0"></i>
+            </button>
+
+            <button onclick="switchTab('supermercados')" class="group text-left border border-slate-200 hover:border-emerald-300 hover:shadow-md rounded-2xl p-4 bg-white transition flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-cart-shopping text-xl"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-slate-500 font-medium">Supermercados</p>
+                <p id="sum-super" class="text-xl font-bold text-slate-900 mt-0.5 whitespace-nowrap">0,00 €</p>
+              </div>
+              <i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-emerald-500 text-xs transition shrink-0"></i>
+            </button>
+
+            <button onclick="switchTab('extras')" class="group text-left border border-slate-200 hover:border-purple-300 hover:shadow-md rounded-2xl p-4 bg-white transition flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-wand-magic-sparkles text-xl"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-slate-500 font-medium">Extras y Varios</p>
+                <p id="sum-extras" class="text-xl font-bold text-slate-900 mt-0.5 whitespace-nowrap">0,00 €</p>
+              </div>
+              <i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-purple-500 text-xs transition shrink-0"></i>
+            </button>
+
+            <button onclick="switchTab('ingresos')" class="group text-left border border-slate-200 hover:border-teal-300 hover:shadow-md rounded-2xl p-4 bg-white transition flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-arrow-trend-up text-xl"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-slate-500 font-medium">Ingresos</p>
+                <p id="sum-ingresos" class="text-xl font-bold text-teal-700 mt-0.5 whitespace-nowrap">0,00 €</p>
+              </div>
+              <i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-teal-500 text-xs transition shrink-0"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2"><i class="fa-regular fa-calendar-check text-amber-500"></i> Financiaciones y Plazos Activos este Mes</h3>
+            <button onclick="switchTab('plazos')" class="text-xs text-indigo-600 hover:underline font-medium">Ver todos los detalles</button>
+          </div>
+          <div id="dashboard-plazos-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: GENERIC TABLE SECTIONS -->
+    <section id="view-table" class="hidden space-y-4">
+      <div class="card overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+          <div>
+            <h2 id="table-title" class="text-base font-bold text-slate-800"></h2>
+            <p id="table-subtitle" class="text-xs text-slate-500"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <input type="text" id="tableSearch" oninput="renderActiveTable()" placeholder="Buscar concepto..." class="pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 bg-white">
+            </div>
+            <button onclick="openItemModal()" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg transition flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-plus"></i> Añadir
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto scroll-table">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase font-semibold border-b border-slate-200">
+              <tr>
+                <th class="px-5 py-3 w-36">Fecha</th>
+                <th class="px-5 py-3">Concepto</th>
+                <th class="px-5 py-3 text-right w-36">Importe (€)</th>
+                <th class="px-5 py-3 text-center w-24">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-100"></tbody>
+            <tfoot class="bg-slate-50 font-bold border-t border-slate-200">
+              <tr>
+                <td colspan="2" class="px-5 py-3 text-right text-slate-600 uppercase text-xs tracking-wider">Total de la sección:</td>
+                <td id="table-total" class="px-5 py-3 text-right text-base">0,00 €</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: PLAZOS -->
+    <section id="view-plazos" class="hidden space-y-4">
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Control Automático de Plazos y Financiaciones</h2>
+            <p class="text-xs text-slate-500">Detectado automáticamente de cualquier concepto con formato <code>X/Y</code> (ej. <code>3/24</code>, <code>Pago 5/6</code>).</p>
+          </div>
+        </div>
+        <div id="plazos-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Añadir/Editar Movimiento -->
+  <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
+        <h3 id="modalTitle" class="font-bold text-sm">Añadir registro</h3>
+        <button onclick="closeItemModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="itemForm" onsubmit="saveItem(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editIndex" value="-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Fecha</label>
+          <input type="date" id="itemFecha" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Concepto</label>
+          <input type="text" id="itemConcepto" required placeholder="Ej. Mercadona o (Klarna) Airbnb 1/3" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Importe (€)</label>
+          <input type="number" step="0.01" id="itemImporte" required placeholder="Ej. 42.50" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <p class="text-[11px] text-slate-400 mt-1">Introduce el valor positivo; el programa aplica el signo según la categoría.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeItemModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-sm">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Clonar Mes -->
+  <div id="cloneModal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="font-bold text-sm">Crear / Clonar Nuevo Mes</h3>
+        <button onclick="closeCloneModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Duplicaremos tus <strong>Gastos Generales</strong>, <strong>Ingresos</strong> y los <strong>Plazos activos</strong> del mes actual hacia el nuevo mes. Las cuotas se avanzarán automáticamente (ej. <code>3/24</code> → <code>4/24</code>) y las que ya hayan finalizado (ej. <code>3/3</code>) se omitirán.
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nombre del nuevo mes</label>
+          <input type="text" id="newMonthName" placeholder="Ej. Enero 2027" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input type="checkbox" id="cloneResetSuper" checked class="rounded text-blue-600">
+          Dejar Supermercados y Extras sin plazos vacíos para empezar de cero
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeCloneModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+          <button onclick="cloneCurrentMonth()" class="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-sm">Crear Mes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Sincronización GitHub Gist -->
+  <div id="githubModal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="font-bold text-sm flex items-center gap-2"><i class="fa-brands fa-github"></i> Sincronización en la Nube (GitHub Gist)</h3>
+        <button onclick="closeGithubModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Conecta tu Gist secreto para sincronizar automáticamente tus datos entre el <strong>PC y el móvil</strong>. Tus credenciales se guardan únicamente en el navegador de este dispositivo (<code>localStorage</code>).
+        </p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gist ID</label>
+          <input type="text" id="ghGistId" placeholder="168547cd331e3686976c27fa54eb18c4" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Personal Access Token (scope: gist)</label>
+          <input type="password" id="ghToken" placeholder="ghp_..." class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div id="ghStatusMsg" class="text-xs hidden p-2.5 rounded-lg"></div>
+        <div class="flex flex-wrap justify-between gap-2 pt-2">
+          <div class="flex gap-2">
+            <button type="button" onclick="pullFromGist(true)" class="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"><i class="fa-solid fa-cloud-arrow-down mr-1"></i> Descargar</button>
+            <button type="button" onclick="pushToGist(true)" class="px-3 py-2 text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Subir ahora</button>
+          </div>
+          <button type="button" onclick="saveGithubConfig()" class="px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-sm">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-slate-200 py-3 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap justify-between items-center text-xs text-slate-400 gap-2">
+      <span id="saveStatus">FinanzasPro • Guardado automático en <code>localStorage</code> <span id="fileSyncBadge" class="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">Archivo JSON no vinculado</span></span>
+      <button onclick="resetToDefault()" class="text-rose-500 hover:underline">Limpiar caché local</button>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'finanzas_pro_2026_v3';
+
+    const DEFAULT_DATA = {
+      activeMonth: "Sin datos",
+      months: {
+        "Sin datos": {
+          nominaRef: 0,
+          generales: [],
+          supermercados: [],
+          extras: [],
+          ingresos: []
+        }
+      }
+    };
+    let appData = loadData();
+    let activeTab = 'dashboard';
+    let barChartInstance = null;
+    let doughnutChartInstance = null;
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.months) {
+            Object.keys(DEFAULT_DATA.months).forEach(m => {
+              if (!parsed.months[m]) {
+                parsed.months[m] = JSON.parse(JSON.stringify(DEFAULT_DATA.months[m]));
+              }
+            });
+            return parsed;
+          }
+        } catch (e) {}
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    // --- Sincronización automática con archivo JSON local (File System Access API) ---
+    let linkedFileHandle = null;
+    const HANDLE_DB_NAME = 'FinanzasProFileHandleDB';
+    const HANDLE_STORE_NAME = 'handles';
+
+    function openHandleDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(HANDLE_DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(HANDLE_STORE_NAME);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function storeFileHandle(handle) {
+      try {
+        const db = await openHandleDB();
+        const tx = db.transaction(HANDLE_STORE_NAME, 'readwrite');
+        tx.objectStore(HANDLE_STORE_NAME).put(handle, 'mainJSON');
+      } catch (e) {}
+    }
+
+    async function getStoredFileHandle() {
+      try {
+        const db = await openHandleDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(HANDLE_STORE_NAME, 'readonly');
+          const req = tx.objectStore(HANDLE_STORE_NAME).get('mainJSON');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) { return null; }
+    }
+
+    function updateFileBadge(text, state) {
+      const badge = document.getElementById('fileSyncBadge');
+      const btn = document.getElementById('btnLinkFile');
+      const icon = document.getElementById('iconLinkFile');
+      const label = document.getElementById('labelLinkFile');
+      if (!badge) return;
+      badge.textContent = text;
+      if (state === 'ok') {
+        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-medium';
+        if (icon) icon.className = 'fa-solid fa-check-circle text-emerald-400';
+        if (label) label.textContent = 'Auto-guardado activo';
+        if (btn) btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
+      } else if (state === 'pending') {
+        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-medium';
+        if (icon) icon.className = 'fa-solid fa-link text-amber-400';
+        if (label) label.textContent = 'Reconectar JSON';
+      } else {
+        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium';
+        if (icon) icon.className = 'fa-solid fa-link text-amber-400';
+        if (label) label.textContent = 'Vincular JSON';
+      }
+    }
+
+    async function linkJSONFile() {
+      if (!window.showSaveFilePicker) {
+        alert('Tu navegador no soporta el guardado directo en archivo. Usa Chrome, Edge o Brave, o descarga la copia manualmente con el botón JSON.');
+        return;
+      }
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: 'finanzas_pro_datos.json',
+          types: [{ description: 'Archivo JSON', accept: { 'application/json': ['.json'] } }]
+        });
+        linkedFileHandle = handle;
+        await storeFileHandle(handle);
+        await writeToLinkedFile();
+        updateFileBadge(`Guardado automático en ${handle.name}`, 'ok');
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error(err);
+          alert('No se pudo vincular el archivo JSON.');
+        }
+      }
+    }
+
+    async function writeToLinkedFile() {
+      if (!linkedFileHandle) return;
+      try {
+        const perm = await linkedFileHandle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          const req = await linkedFileHandle.requestPermission({ mode: 'readwrite' });
+          if (req !== 'granted') {
+            updateFileBadge('Permiso requerido: pulsa Reconectar JSON', 'pending');
+            return;
+          }
+        }
+        const writable = await linkedFileHandle.createWritable();
+        await writable.write(JSON.stringify(appData, null, 2));
+        await writable.close();
+        const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        updateFileBadge(`Sincronizado en ${linkedFileHandle.name} (${now})`, 'ok');
+      } catch (err) {
+        console.error(err);
+        updateFileBadge('Error al guardar en archivo JSON', 'pending');
+      }
+    }
+
+    async function restoreFileHandleOnLoad() {
+      if (!window.showSaveFilePicker) return;
+      const handle = await getStoredFileHandle();
+      if (!handle) return;
+      linkedFileHandle = handle;
+      const perm = await handle.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        updateFileBadge(`Vinculado: ${handle.name}`, 'ok');
+      } else {
+        updateFileBadge(`Pulsa Reconectar JSON (${handle.name})`, 'pending');
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      if (linkedFileHandle) {
+        writeToLinkedFile();
+      }
+      const gh = getGithubConfig();
+      if (gh.gistId && gh.token) {
+        pushToGist(false);
+      }
+    }
+
+    function formatEUR(val) {
+      return Number(val || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+    }
+
+    function initMonthSelector() {
+      const sel = document.getElementById('monthSelector');
+      sel.innerHTML = '';
+      Object.keys(appData.months).forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        opt.selected = (m === appData.activeMonth);
+        sel.appendChild(opt);
+      });
+      sel.onchange = () => {
+        appData.activeMonth = sel.value;
+        saveData();
+        renderAll();
+      };
+    }
+
+    function getCurrentMonthData() {
+      return appData.months[appData.activeMonth];
+    }
+
+    function parseInstallment(text) {
+      const match = text.match(/\b(\d+)\s*\/\s*(\d+)\b/);
+      if (!match) return null;
+      const current = parseInt(match[1], 10);
+      const total = parseInt(match[2], 10);
+      if (total > 1 && total <= 120 && current >= 1 && current <= total) {
+        return { current, total, raw: match[0] };
+      }
+      return null;
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${tab}`).classList.add('active');
+
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-table').classList.add('hidden');
+      document.getElementById('view-plazos').classList.add('hidden');
+
+      if (tab === 'dashboard') {
+        document.getElementById('view-dashboard').classList.remove('hidden');
+      } else if (tab === 'plazos') {
+        document.getElementById('view-plazos').classList.remove('hidden');
+        renderPlazos();
+      } else {
+        document.getElementById('view-table').classList.remove('hidden');
+        document.getElementById('tableSearch').value = '';
+        renderActiveTable();
+      }
+    }
+
+    function calcTotals(data) {
+      const sum = arr => arr.reduce((acc, item) => acc + Number(item.importe || 0), 0);
+      const totalGen = sum(data.generales);
+      const totalSuper = sum(data.supermercados);
+      const totalExtras = sum(data.extras);
+      const totalIng = sum(data.ingresos);
+      const totalGastos = totalGen + totalSuper + totalExtras;
+      const balance = totalIng - totalGastos;
+      const diferencia = balance + Number(data.nominaRef || 0);
+      return { totalGen, totalSuper, totalExtras, totalIng, totalGastos, balance, diferencia };
+    }
+
+    function renderAll() {
+      initMonthSelector();
+      const data = getCurrentMonthData();
+      const t = calcTotals(data);
+
+      document.getElementById('kpi-ingresos').textContent = formatEUR(t.totalIng);
+      document.getElementById('kpi-gastos').textContent = formatEUR(t.totalGastos);
+      document.getElementById('kpi-gastos-desglose').textContent = `Gen: ${formatEUR(t.totalGen)} | Súp: ${formatEUR(t.totalSuper)} | Ext: ${formatEUR(t.totalExtras)}`;
+      const balEl = document.getElementById('kpi-balance');
+      balEl.textContent = formatEUR(t.balance);
+      balEl.className = `text-2xl font-bold mt-1 ${t.balance >= 0 ? 'text-blue-600' : 'text-rose-600'}`;
+
+      document.getElementById('kpi-diferencia').textContent = formatEUR(t.diferencia);
+      document.getElementById('kpi-nomina-label').textContent = `Nómina ref: ${formatEUR(data.nominaRef)}`;
+
+      document.getElementById('sum-generales').textContent = formatEUR(t.totalGen);
+      document.getElementById('sum-super').textContent = formatEUR(t.totalSuper);
+      document.getElementById('sum-extras').textContent = formatEUR(t.totalExtras);
+      document.getElementById('sum-ingresos').textContent = formatEUR(t.totalIng);
+      document.getElementById('sum-total-gastos').textContent = formatEUR(t.totalGastos);
+
+      renderCharts(t);
+      renderPlazos();
+      if (['generales', 'supermercados', 'extras', 'ingresos'].includes(activeTab)) {
+        renderActiveTable();
+      }
+    }
+
+    function renderCharts(t) {
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if (barChartInstance) barChartInstance.destroy();
+      barChartInstance = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Ingresos', 'Gastos Generales', 'Supermercados', 'Extras y Varios', 'Balance Neto'],
+          datasets: [{
+            label: 'Importe (€)',
+            data: [t.totalIng, t.totalGen, t.totalSuper, t.totalExtras, t.balance],
+            backgroundColor: ['#10b981', '#6366f1', '#0ea5e9', '#f59e0b', t.balance >= 0 ? '#2563eb' : '#e11d48'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const doughCtx = document.getElementById('doughnutChart').getContext('2d');
+      if (doughnutChartInstance) doughnutChartInstance.destroy();
+      doughnutChartInstance = new Chart(doughCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Generales', 'Supermercados', 'Extras'],
+          datasets: [{
+            data: [t.totalGen, t.totalSuper, t.totalExtras],
+            backgroundColor: ['#6366f1', '#0ea5e9', '#f59e0b'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          cutout: '65%'
+        }
+      });
+    }
+
+    function getPlazosList() {
+      const data = getCurrentMonthData();
+      const found = [];
+      ['generales', 'extras'].forEach(cat => {
+        data[cat].forEach(item => {
+          const info = parseInstallment(item.concepto);
+          if (info) {
+            found.push({ ...item, cat, ...info });
+          }
+        });
+      });
+      return found;
+    }
+
+    function renderPlazos() {
+      const list = getPlazosList();
+      const grid = document.getElementById('plazos-grid');
+      const dashList = document.getElementById('dashboard-plazos-list');
+      grid.innerHTML = '';
+      dashList.innerHTML = '';
+
+      if (list.length === 0) {
+        const empty = '<p class="text-xs text-slate-400">No hay financiaciones con formato X/Y en este mes.</p>';
+        grid.innerHTML = empty;
+        dashList.innerHTML = empty;
+        return;
+      }
+
+      list.forEach(p => {
+        const pct = Math.min(100, Math.round((p.current / p.total) * 100));
+        const done = p.current >= p.total;
+        const badgeClass = done ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700';
+        const barColor = done ? 'bg-emerald-500' : 'bg-blue-600';
+
+        grid.innerHTML += `
+          <div class="border border-slate-200 rounded-xl p-4 bg-white flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <h4 class="font-semibold text-sm text-slate-800">${p.concepto}</h4>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${badgeClass}">${done ? 'Finalizado' : `${p.current}/${p.total}`}</span>
+              </div>
+              <p class="text-lg font-bold text-slate-900">${formatEUR(p.importe)}<span class="text-xs font-normal text-slate-400"> / mes</span></p>
+            </div>
+            <div class="mt-3">
+              <div class="flex justify-between text-[11px] text-slate-500 mb-1">
+                <span>Progreso</span>
+                <span>${pct}% (${p.total - p.current} restantes)</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const pillClass = done ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700';
+        const dashBarColor = done ? 'bg-emerald-500' : 'bg-amber-500';
+        const remText = done ? '¡Última cuota!' : `Quedan ${p.total - p.current}`;
+        dashList.innerHTML += `
+          <div class="border border-slate-200 rounded-xl p-3.5 bg-white shadow-sm flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2 mb-2.5">
+              <span class="font-semibold text-xs text-slate-800 truncate" title="${p.concepto}">${p.concepto}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${pillClass}">${p.current}/${p.total}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
+              <div class="h-full ${dashBarColor} rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+            <div class="flex justify-between items-center text-[11px] text-slate-500">
+              <span>${formatEUR(p.importe)}/mes</span>
+              <span>${remText}</span>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    const TABLE_META = {
+      generales: { title: 'Gastos Generales', subtitle: 'Gastos fijos recurrentes, suministros y cuotas principales', color: 'text-rose-600', prefix: '-' },
+      supermercados: { title: 'Seguimiento Supermercados', subtitle: 'Compras semanales de alimentación', color: 'text-rose-600', prefix: '-' },
+      extras: { title: 'Extras y Varios', subtitle: 'Compras puntuales, ocio, farmacia y financiaciones', color: 'text-rose-600', prefix: '-' },
+      ingresos: { title: 'Seguimiento de Ingresos', subtitle: 'Ayudas, mensualidades, reembolsos y pagas extra', color: 'text-emerald-600', prefix: '+' }
+    };
+
+    function renderActiveTable() {
+      const meta = TABLE_META[activeTab];
+      if (!meta) return;
+      document.getElementById('table-title').textContent = meta.title;
+      document.getElementById('table-subtitle').textContent = meta.subtitle;
+
+      const data = getCurrentMonthData()[activeTab];
+      const q = document.getElementById('tableSearch').value.toLowerCase();
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+
+      let total = 0;
+      data.forEach((item, idx) => {
+        if (q && !item.concepto.toLowerCase().includes(q)) return;
+        total += Number(item.importe || 0);
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80 transition';
+        tr.innerHTML = `
+          <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${item.fecha || '-'}</td>
+          <td class="px-5 py-3 font-medium text-slate-800">${item.concepto}</td>
+          <td class="px-5 py-3 text-right font-semibold whitespace-nowrap ${meta.color}">${meta.prefix}${formatEUR(item.importe)}</td>
+          <td class="px-5 py-3 text-center whitespace-nowrap">
+            <button onclick="openItemModal(${idx})" class="text-slate-400 hover:text-blue-600 p-1" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="deleteItem(${idx})" class="text-slate-400 hover:text-rose-600 p-1 ml-1" title="Eliminar"><i class="fa-solid fa-trash-can"></i></button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const totEl = document.getElementById('table-total');
+      totEl.textContent = `${meta.prefix}${formatEUR(total)}`;
+      totEl.className = `px-5 py-3 text-right text-base font-bold ${meta.color}`;
+    }
+
+    function toISODate(ddmmyyyy) {
+      if (!ddmmyyyy) return '';
+      if (ddmmyyyy.includes('-')) return ddmmyyyy;
+      const parts = ddmmyyyy.split('/');
+      if (parts.length === 3) {
+        return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function toDisplayDate(iso) {
+      if (!iso) return '';
+      if (iso.includes('/')) return iso;
+      const parts = iso.split('-');
+      if (parts.length === 3) {
+        return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+      }
+      return iso;
+    }
+
+    function openItemModal(index = -1) {
+      document.getElementById('editIndex').value = index;
+      const modal = document.getElementById('itemModal');
+      if (index >= 0) {
+        const item = getCurrentMonthData()[activeTab][index];
+        document.getElementById('modalTitle').textContent = 'Editar registro';
+        document.getElementById('itemFecha').value = toISODate(item.fecha);
+        document.getElementById('itemConcepto').value = item.concepto;
+        document.getElementById('itemImporte').value = item.importe;
+      } else {
+        document.getElementById('modalTitle').textContent = `Añadir en ${TABLE_META[activeTab].title}`;
+        const today = new Date();
+        const dd = String(today.getDate()).padStart(2, '0');
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        document.getElementById('itemFecha').value = `${today.getFullYear()}-${mm}-${dd}`;
+        document.getElementById('itemConcepto').value = '';
+        document.getElementById('itemImporte').value = '';
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeItemModal() {
+      const modal = document.getElementById('itemModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveItem(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById('editIndex').value, 10);
+      const item = {
+        fecha: toDisplayDate(document.getElementById('itemFecha').value.trim()),
+        concepto: document.getElementById('itemConcepto').value.trim(),
+        importe: Math.abs(parseFloat(document.getElementById('itemImporte').value))
+      };
+      const arr = getCurrentMonthData()[activeTab];
+      if (idx >= 0) arr[idx] = item;
+      else arr.push(item);
+
+      saveData();
+      closeItemModal();
+      renderAll();
+    }
+
+    function deleteItem(idx) {
+      if (!confirm('¿Eliminar este registro?')) return;
+      getCurrentMonthData()[activeTab].splice(idx, 1);
+      saveData();
+      renderAll();
+    }
+
+    function editNomina() {
+      const current = getCurrentMonthData().nominaRef;
+      const val = prompt('Introduce la nómina de referencia (€):', current);
+      if (val !== null && !isNaN(parseFloat(val))) {
+        getCurrentMonthData().nominaRef = Math.abs(parseFloat(val));
+        saveData();
+        renderAll();
+      }
+    }
+
+    function openCloneModal() {
+      document.getElementById('newMonthName').value = 'Enero 2027';
+      const modal = document.getElementById('cloneModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCloneModal() {
+      const modal = document.getElementById('cloneModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function advanceInstallment(item) {
+      const info = parseInstallment(item.concepto);
+      if (!info) return { ...item };
+      if (info.current >= info.total) return null; // Ya terminó
+      const nextConcepto = item.concepto.replace(info.raw, `${info.current + 1}/${info.total}`);
+      return { ...item, concepto: nextConcepto };
+    }
+
+    function cloneCurrentMonth() {
+      const name = document.getElementById('newMonthName').value.trim();
+      if (!name) return alert('Escribe un nombre para el nuevo mes.');
+      if (appData.months[name]) return alert('Ya existe un mes con ese nombre.');
+
+      const src = getCurrentMonthData();
+      const resetExtras = document.getElementById('cloneResetSuper').checked;
+
+      const newGenerales = src.generales.map(advanceInstallment).filter(Boolean);
+      const newIngresos = src.ingresos.map(i => ({ ...i }));
+      const newSuper = resetExtras ? [] : src.supermercados.map(i => ({ ...i }));
+      const newExtras = resetExtras
+        ? src.extras.filter(i => parseInstallment(i.concepto)).map(advanceInstallment).filter(Boolean)
+        : src.extras.map(advanceInstallment).filter(Boolean);
+
+      appData.months[name] = {
+        nominaRef: src.nominaRef,
+        generales: newGenerales,
+        supermercados: newSuper,
+        extras: newExtras,
+        ingresos: newIngresos
+      };
+      appData.activeMonth = name;
+      saveData();
+      closeCloneModal();
+      renderAll();
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `finanzas_pro_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed.months && parsed.activeMonth) {
+            appData = parsed;
+            saveData();
+            renderAll();
+            alert('Copia de seguridad importada correctamente.');
+          } else {
+            alert('El archivo JSON no tiene el formato válido.');
+          }
+        } catch (err) {
+          alert('Error al leer el archivo JSON.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function exportCSV() {
+      const data = getCurrentMonthData();
+      let csv = 'Categoria,Fecha,Concepto,Importe\n';
+      const addRows = (cat, arr, sign) => {
+        arr.forEach(i => {
+          const c = `"${(i.concepto || '').replace(/"/g, '""')}"`;
+          csv += `${cat},${i.fecha || ''},${c},${sign}${Number(i.importe).toFixed(2)}\n`;
+        });
+      };
+      addRows('Gastos Generales', data.generales, '-');
+      addRows('Supermercados', data.supermercados, '-');
+      addRows('Extras y Varios', data.extras, '-');
+      addRows('Ingresos', data.ingresos, '');
+
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gastos_${appData.activeMonth.replace(/\s+/g, '_')}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetToDefault() {
+      if (!confirm('¿Seguro que quieres restaurar los datos iniciales de Diciembre 2026? Se perderán los cambios locales.')) return;
+      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveData();
+      renderAll();
+    }
+
+    // --- Sincronización con GitHub Gist privado ---
+    const GH_CONFIG_KEY = 'finanzas_pro_gh_config';
+    const GH_FILENAME = 'finanzas_pro_datos.json';
+    const DEFAULT_GIST_ID = '168547cd331e3686976c27fa54eb18c4';
+
+    function getGithubConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(GH_CONFIG_KEY) || '{}');
+        return { gistId: saved.gistId || DEFAULT_GIST_ID, token: saved.token || '' };
+      } catch (e) {
+        return { gistId: DEFAULT_GIST_ID, token: '' };
+      }
+    }
+
+    function updateGithubBadge(text, state) {
+      const btn = document.getElementById('btnGithubSync');
+      const icon = document.getElementById('iconGithubSync');
+      const label = document.getElementById('labelGithubSync');
+      if (!btn || !icon || !label) return;
+      if (state === 'ok') {
+        btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
+        icon.className = 'fa-solid fa-cloud-check text-emerald-400';
+        label.textContent = text || 'Nube OK';
+      } else if (state === 'syncing') {
+        icon.className = 'fa-solid fa-rotate fa-spin text-sky-400';
+        label.textContent = text || 'Sincronizando...';
+      } else if (state === 'error') {
+        btn.className = 'bg-rose-900/60 hover:bg-rose-700 border border-rose-600/50 text-rose-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
+        icon.className = 'fa-solid fa-triangle-exclamation text-rose-400';
+        label.textContent = text || 'Error Sync';
+      } else {
+        btn.className = 'bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
+        icon.className = 'fa-brands fa-github text-slate-200';
+        label.textContent = text || 'Sync GitHub';
+      }
+    }
+
+    function showGhMsg(msg, isError = false) {
+      const el = document.getElementById('ghStatusMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `text-xs p-2.5 rounded-lg ${isError ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`;
+    }
+
+    function openGithubModal() {
+      const cfg = getGithubConfig();
+      document.getElementById('ghGistId').value = cfg.gistId;
+      document.getElementById('ghToken').value = cfg.token;
+      document.getElementById('ghStatusMsg').className = 'text-xs hidden p-2.5 rounded-lg';
+      const modal = document.getElementById('githubModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGithubModal() {
+      const modal = document.getElementById('githubModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveGithubConfig() {
+      const gistId = document.getElementById('ghGistId').value.trim();
+      const token = document.getElementById('ghToken').value.trim();
+      if (!gistId || !token) {
+        showGhMsg('Introduce tanto el Gist ID como el Token.', true);
+        return;
+      }
+      localStorage.setItem(GH_CONFIG_KEY, JSON.stringify({ gistId, token }));
+      showGhMsg('Configuración guardada en este dispositivo. Probando conexión...');
+      await pullFromGist(true);
+    }
+
+    async function pushToGist(verbose = false) {
+      const cfg = getGithubConfig();
+      if (!cfg.gistId || !cfg.token) return;
+      updateGithubBadge('Subiendo...', 'syncing');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `token ${cfg.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            files: {
+              [GH_FILENAME]: {
+                content: JSON.stringify(appData, null, 2)
+              }
+            }
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        updateGithubBadge(`Sync ${now}`, 'ok');
+        if (verbose) showGhMsg(`Datos subidos correctamente al Gist (${now}).`);
+      } catch (err) {
+        console.error('Error al subir al Gist:', err);
+        updateGithubBadge('Error Sync', 'error');
+        if (verbose) showGhMsg(`Error al subir al Gist: ${err.message}. Revisa el Gist ID y el Token.`, true);
+      }
+    }
+
+    async function pullFromGist(verbose = false) {
+      const cfg = getGithubConfig();
+      if (!cfg.gistId || !cfg.token) return;
+      updateGithubBadge('Descargando...', 'syncing');
+      try {
+        const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
+          headers: {
+            'Authorization': `token ${cfg.token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const gist = await res.json();
+        const file = gist.files && gist.files[GH_FILENAME];
+        if (!file || !file.content) {
+          if (verbose) showGhMsg('El archivo no existe aún en el Gist; subiendo tus datos actuales...');
+          await pushToGist(verbose);
+          return;
+        }
+        const parsed = JSON.parse(file.content);
+        if (parsed && parsed.months && Object.keys(parsed.months).length > 0) {
+          appData = parsed;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          renderAll();
+          const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+          updateGithubBadge(`Sync ${now}`, 'ok');
+          if (verbose) showGhMsg(`Datos descargados correctamente desde GitHub (${now}).`);
+        } else {
+          // Gist vacío ({}): subimos automáticamente los datos actuales
+          await pushToGist(verbose);
+        }
+      } catch (err) {
+        console.error('Error al descargar del Gist:', err);
+        updateGithubBadge('Error Sync', 'error');
+        if (verbose) showGhMsg(`Error al leer el Gist: ${err.message}. Revisa el Gist ID y el Token.`, true);
+      }
+    }
+
+    // Start
+    renderAll();
+    restoreFileHandleOnLoad();
+    if (getGithubConfig().token) { pullFromGist(false); }
+  </script>
+</body>
+</html>
