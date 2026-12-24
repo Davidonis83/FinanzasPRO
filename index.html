@@ -110,7 +110,7 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
     <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div id="kpi-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
       <div class="card p-5 flex items-start justify-between">
         <div>
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Ingresos</p>
@@ -681,13 +681,18 @@
       document.getElementById('view-table').classList.add('hidden');
       document.getElementById('view-plazos').classList.add('hidden');
 
+      const kpiCards = document.getElementById('kpi-cards');
+
       if (tab === 'dashboard') {
         document.getElementById('view-dashboard').classList.remove('hidden');
+        if (kpiCards) kpiCards.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6';
       } else if (tab === 'plazos') {
         document.getElementById('view-plazos').classList.remove('hidden');
+        if (kpiCards) kpiCards.className = 'hidden sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6';
         renderPlazos();
       } else {
         document.getElementById('view-table').classList.remove('hidden');
+        if (kpiCards) kpiCards.className = 'hidden sm:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6';
         document.getElementById('tableSearch').value = '';
         renderActiveTable();
       }
