@@ -64,12 +64,8 @@
 
         <div class="flex items-center gap-1.5 ml-1">
           <button id="btnGithubSync" onclick="openGithubModal()" title="Sincronizar automáticamente con tu GitHub Gist privado (PC y móvil)" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 min-w-[38px] min-h-[34px]">
-  <i id="iconGithubSync" class="fa-brands fa-github text-slate-200 shrink-0"></i>
-  <span id="labelGithubSync" class="hidden md:inline">Sync GitHub</span>
-</button>
-          <button id="btnLinkFile" onclick="linkJSONFile()" title="Vincular un archivo .json en tu PC para que se guarde automáticamente en cada cambio" class="bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
-            <i id="iconLinkFile" class="fa-solid fa-link text-amber-400"></i>
-            <span id="labelLinkFile" class="hidden md:inline">Vincular JSON</span>
+            <i id="iconGithubSync" class="fa-brands fa-github text-slate-200 shrink-0"></i>
+            <span id="labelGithubSync" class="hidden md:inline">Sync GitHub</span>
           </button>
           <button onclick="exportJSON()" title="Descargar copia de seguridad JSON" class="bg-slate-800 hover:bg-indigo-500 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-solid fa-download text-emerald-400"></i> <span class="hidden sm:inline">JSON</span>
@@ -389,7 +385,7 @@
     </div>
   </div>
 
-<!-- Modal Acerca de (About) PRO -->
+  <!-- Modal Acerca de (About) PRO -->
   <style>
     @keyframes fpPulseRing {
       0% { transform: scale(0.85); opacity: 0.7; }
@@ -549,7 +545,7 @@
           </p>
         </div>
 
-<!-- Aviso dinámico de caducidad del Token de GitHub -->
+        <!-- Aviso dinámico de caducidad del Token de GitHub -->
         <div id="tokenExpiryBox" class="mt-4 p-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] flex items-center justify-between gap-2 text-left">
           <div class="flex items-center gap-2 min-w-0">
             <i id="tokenExpiryIcon" class="fa-solid fa-key text-emerald-400 shrink-0"></i>
@@ -562,9 +558,7 @@
             ...
           </span>
         </div>
- <!-- Aviso dinámico de caducidad del Token de GitHub -->   
 
-        
         <button onclick="closeAboutModal()" class="fp-btn-shimmer mt-6 w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold tracking-wide transition shadow-lg shadow-emerald-950/50 cursor-pointer">
           Entendido
         </button>
@@ -572,18 +566,19 @@
     </div>
   </div>
 
-<!-- Modal Acerca de (About) PRO -->
-
-  
   <footer class="bg-white border-t border-slate-200 py-3 mt-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap justify-between items-center text-xs text-slate-400 gap-2">
-      <span id="saveStatus">FinanzasPro • Guardado automático en <code>localStorage</code> <span id="fileSyncBadge" class="ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">Archivo JSON no vinculado</span></span>
-      <button onclick="resetToDefault()" class="text-rose-500 hover:underline">Limpiar caché local</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="saveStatus">FinanzasPro • Guardado automático en <code>localStorage</code></span>
+        <span id="lastBackupBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium">Sin copia JSON local</span>
+      </div>
+      
     </div>
   </footer>
 
   <script>
     const STORAGE_KEY = 'finanzas_pro_2026_v3';
+    const LAST_BACKUP_KEY = 'finanzas_pro_last_backup';
 
     const DEFAULT_DATA = {
       activeMonth: "Sin datos",
@@ -620,128 +615,24 @@
       return JSON.parse(JSON.stringify(DEFAULT_DATA));
     }
 
-    // --- Sincronización automática con archivo JSON local (File System Access API) ---
-    let linkedFileHandle = null;
-    const HANDLE_DB_NAME = 'FinanzasProFileHandleDB';
-    const HANDLE_STORE_NAME = 'handles';
-
-    function openHandleDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(HANDLE_DB_NAME, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(HANDLE_STORE_NAME);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function storeFileHandle(handle) {
-      try {
-        const db = await openHandleDB();
-        const tx = db.transaction(HANDLE_STORE_NAME, 'readwrite');
-        tx.objectStore(HANDLE_STORE_NAME).put(handle, 'mainJSON');
-      } catch (e) {}
-    }
-
-    async function getStoredFileHandle() {
-      try {
-        const db = await openHandleDB();
-        return new Promise((resolve) => {
-          const tx = db.transaction(HANDLE_STORE_NAME, 'readonly');
-          const req = tx.objectStore(HANDLE_STORE_NAME).get('mainJSON');
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        });
-      } catch (e) { return null; }
-    }
-
-    function updateFileBadge(text, state) {
-      const badge = document.getElementById('fileSyncBadge');
-      const btn = document.getElementById('btnLinkFile');
-      const icon = document.getElementById('iconLinkFile');
-      const label = document.getElementById('labelLinkFile');
-      if (!badge) return;
-      badge.textContent = text;
-      if (state === 'ok') {
-        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-medium';
-        if (icon) icon.className = 'fa-solid fa-check-circle text-emerald-400';
-        if (label) label.textContent = 'Auto-guardado activo';
-        if (btn) btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
-      } else if (state === 'pending') {
-        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-medium';
-        if (icon) icon.className = 'fa-solid fa-link text-amber-400';
-        if (label) label.textContent = 'Reconectar JSON';
-      } else {
-        badge.className = 'ml-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium';
-        if (icon) icon.className = 'fa-solid fa-link text-amber-400';
-        if (label) label.textContent = 'Vincular JSON';
-      }
-    }
-
-    async function linkJSONFile() {
-      if (!window.showSaveFilePicker) {
-        alert('Tu navegador no soporta el guardado directo en archivo. Usa Chrome, Edge o Brave, o descarga la copia manualmente con el botón JSON.');
-        return;
-      }
-      try {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: 'finanzas_pro_datos.json',
-          types: [{ description: 'Archivo JSON', accept: { 'application/json': ['.json'] } }]
-        });
-        linkedFileHandle = handle;
-        await storeFileHandle(handle);
-        await writeToLinkedFile();
-        updateFileBadge(`Guardado automático en ${handle.name}`, 'ok');
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          console.error(err);
-          alert('No se pudo vincular el archivo JSON.');
-        }
-      }
-    }
-
-    async function writeToLinkedFile() {
-      if (!linkedFileHandle) return;
-      try {
-        const perm = await linkedFileHandle.queryPermission({ mode: 'readwrite' });
-        if (perm !== 'granted') {
-          const req = await linkedFileHandle.requestPermission({ mode: 'readwrite' });
-          if (req !== 'granted') {
-            updateFileBadge('Permiso requerido: pulsa Reconectar JSON', 'pending');
-            return;
-          }
-        }
-        const writable = await linkedFileHandle.createWritable();
-        await writable.write(JSON.stringify(appData, null, 2));
-        await writable.close();
-        const now = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        updateFileBadge(`Sincronizado en ${linkedFileHandle.name} (${now})`, 'ok');
-      } catch (err) {
-        console.error(err);
-        updateFileBadge('Error al guardar en archivo JSON', 'pending');
-      }
-    }
-
-    async function restoreFileHandleOnLoad() {
-      if (!window.showSaveFilePicker) return;
-      const handle = await getStoredFileHandle();
-      if (!handle) return;
-      linkedFileHandle = handle;
-      const perm = await handle.queryPermission({ mode: 'readwrite' });
-      if (perm === 'granted') {
-        updateFileBadge(`Vinculado: ${handle.name}`, 'ok');
-      } else {
-        updateFileBadge(`Pulsa Reconectar JSON (${handle.name})`, 'pending');
-      }
-    }
-
     function saveData() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      if (linkedFileHandle) {
-        writeToLinkedFile();
-      }
       const gh = getGithubConfig();
       if (gh.gistId && gh.token) {
         pushToGist(false);
+      }
+    }
+
+    function updateLastBackupBadge() {
+      const badge = document.getElementById('lastBackupBadge');
+      if (!badge) return;
+      const saved = localStorage.getItem(LAST_BACKUP_KEY);
+      if (saved) {
+        badge.textContent = `Última copia JSON: ${saved}`;
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium';
+      } else {
+        badge.textContent = 'Sin copia JSON local';
+        badge.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-medium';
       }
     }
 
@@ -1142,6 +1033,12 @@
       a.download = `finanzas_pro_backup_${new Date().toISOString().slice(0,10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
+
+      const now = new Date();
+      const fecha = now.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const hora = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      localStorage.setItem(LAST_BACKUP_KEY, `${fecha} ${hora}`);
+      updateLastBackupBadge();
     }
 
     function importJSON(e) {
@@ -1190,13 +1087,7 @@
       URL.revokeObjectURL(url);
     }
 
-    function resetToDefault() {
-      if (!confirm('¿Seguro que quieres restaurar los datos iniciales de Diciembre 2026? Se perderán los cambios locales.')) return;
-      appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-      saveData();
-      renderAll();
-    }
-
+    
     // --- Sincronización con GitHub Gist privado ---
     const GH_CONFIG_KEY = 'finanzas_pro_gh_config';
     const GH_FILENAME = 'finanzas_pro_datos.json';
@@ -1217,19 +1108,19 @@
       const label = document.getElementById('labelGithubSync');
       if (!btn || !icon || !label) return;
       if (state === 'ok') {
-        btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
-        icon.className = 'fa-solid fa-circle-check text-emerald-400'; // O 'fa-solid fa-cloud' o 'fa-solid fa-check'
+        btn.className = 'bg-emerald-900/60 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 min-w-[38px] min-h-[34px]';
+        icon.className = 'fa-solid fa-circle-check text-emerald-400 shrink-0';
         label.textContent = text || 'Nube OK';
       } else if (state === 'syncing') {
-        icon.className = 'fa-solid fa-rotate fa-spin text-sky-400';
+        icon.className = 'fa-solid fa-rotate fa-spin text-sky-400 shrink-0';
         label.textContent = text || 'Sincronizando...';
       } else if (state === 'error') {
-        btn.className = 'bg-rose-900/60 hover:bg-rose-700 border border-rose-600/50 text-rose-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
-        icon.className = 'fa-solid fa-triangle-exclamation text-rose-400';
+        btn.className = 'bg-rose-900/60 hover:bg-rose-700 border border-rose-600/50 text-rose-100 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 min-w-[38px] min-h-[34px]';
+        icon.className = 'fa-solid fa-triangle-exclamation text-rose-400 shrink-0';
         label.textContent = text || 'Error Sync';
       } else {
-        btn.className = 'bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5';
-        icon.className = 'fa-brands fa-github text-slate-200';
+        btn.className = 'bg-slate-800 hover:bg-emerald-600 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 min-w-[38px] min-h-[34px]';
+        icon.className = 'fa-brands fa-github text-slate-200 shrink-0';
         label.textContent = text || 'Sync GitHub';
       }
     }
@@ -1328,7 +1219,6 @@
           updateGithubBadge(`Sync ${now}`, 'ok');
           if (verbose) showGhMsg(`Datos descargados correctamente desde GitHub (${now}).`);
         } else {
-          // Gist vacío ({}): subimos automáticamente los datos actuales
           await pushToGist(verbose);
         }
       } catch (err) {
@@ -1338,7 +1228,7 @@
       }
     }
 
-function openAboutModal() {
+    function openAboutModal() {
       const expiryDate = new Date(2027, 5, 15); // 15 de Junio de 2027 (mes 5 = Junio)
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -1376,10 +1266,10 @@ function openAboutModal() {
       modal.classList.remove('flex');
     }
 
-  function triggerLogoBurst(e) {
+    function triggerLogoBurst(e) {
       const box = document.getElementById('aboutLogoBox');
       box.classList.remove('spin-active');
-      void box.offsetWidth; // reinicia la animación
+      void box.offsetWidth;
       box.classList.add('spin-active');
 
       const rect = box.getBoundingClientRect();
@@ -1405,13 +1295,13 @@ function openAboutModal() {
     
     // Start
     renderAll();
-    restoreFileHandleOnLoad();
+    updateLastBackupBadge();
     if (getGithubConfig().token) { pullFromGist(false); }
   </script>
   <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
-  }
-</script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+  </script>
 </body>
 </html>
